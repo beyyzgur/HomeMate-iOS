@@ -65,6 +65,22 @@ extension WashPhase {
     }
 }
 
+extension Transport {
+    var title: String {
+        switch self {
+        case .wifi: "Wi-Fi"
+        case .bluetooth: "Bluetooth"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .wifi: "wifi"
+        case .bluetooth: "antenna.radiowaves.left.and.right"
+        }
+    }
+}
+
 extension WasherAction {
     var title: String {
         switch self {

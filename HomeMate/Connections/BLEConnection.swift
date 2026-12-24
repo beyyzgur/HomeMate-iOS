@@ -8,7 +8,6 @@
 import CoreBluetooth
 import Foundation
 
-/// Makineye Wi-Fi olmadan, doğrudan Bluetooth ile bağlanır.
 final class BLEConnection: NSObject, WasherConnection {
     var onEvent: ((WasherEvent) -> Void)?
 
@@ -19,7 +18,6 @@ final class BLEConnection: NSObject, WasherConnection {
     func connect() {
         guard central == nil else { return }
         onEvent?(.connection(.connecting))
-        // Bluetooth izni burada sorulur
         central = CBCentralManager(delegate: self, queue: nil)
     }
 
@@ -53,19 +51,20 @@ final class BLEConnection: NSObject, WasherConnection {
 
 extension BLEConnection: CBCentralManagerDelegate {
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
-        if central.state == .poweredOn {
-            searchForWasher()
-        } else {
-            // Bluetooth kapalı ya da izin yok
-            forgetWasher()
-            onEvent?(.connection(.disconnected))
+        guard central.state != .poweredOn else { return searchForWasher() }
+        forgetWasher()
+        let status: ConnectionStatus = switch central.state {
+        case .poweredOff: .bluetoothOff
+        case .unauthorized: .bluetoothDenied
+        case .unsupported: .bluetoothUnsupported
+        default: .connecting
         }
+        onEvent?(.connection(status))
     }
 
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                         advertisementData: [String: Any], rssi: NSNumber) {
         central.stopScan()
-        // Saklamazsak bağlantı daha kurulmadan bellekten silinir
         washer = peripheral
         peripheral.delegate = self
         central.connect(peripheral)
@@ -107,7 +106,6 @@ extension BLEConnection: CBPeripheralDelegate {
         onEvent?(.connection(.connected))
 
         for characteristic in characteristics where characteristic.uuid != WasherService.command {
-            // Önce değişiklikleri dinle, sonra şu anki değeri bir kez oku
             peripheral.setNotifyValue(true, for: characteristic)
             peripheral.readValue(for: characteristic)
         }
@@ -120,7 +118,6 @@ extension BLEConnection: CBPeripheralDelegate {
         onEvent?(event)
     }
 
-    /// Köprü kapanırsa servis kaybolur ama Bluetooth bağlantısı açık kalabilir
     func peripheral(_ peripheral: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
         guard invalidatedServices.contains(where: { $0.uuid == WasherService.id }) else { return }
         central?.cancelPeripheralConnection(peripheral)

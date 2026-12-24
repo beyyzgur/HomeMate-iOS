@@ -41,9 +41,10 @@ struct WasherView: View {
             HStack {
                 Text("HomeMate")
                 Spacer()
-                Label(statusTitle, systemImage: isReachable ? "wifi" : "wifi.slash")
+                transportMenu
             }
             .font(.subheadline.weight(.medium))
+            .padding(.vertical, -12)
 
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -84,6 +85,30 @@ struct WasherView: View {
         .padding(.top, 8)
         .padding(.bottom, 12)
         .background(Color.panel.ignoresSafeArea(edges: .top))
+    }
+
+    private var transportMenu: some View {
+        Menu {
+            Picker("Bağlantı", selection: Binding(
+                get: { viewModel.transport },
+                set: { viewModel.switchTransport(to: $0) }
+            )) {
+                ForEach(Transport.allCases, id: \.self) { transport in
+                    Label(transport.title, systemImage: transport.icon)
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: viewModel.transport.icon + (isReachable ? "" : ".slash"))
+                Text(statusTitle)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.bold())
+            }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .accessibilityLabel("\(viewModel.transport.title), \(statusTitle)")
+        .accessibilityHint("Bağlantı türünü değiştirir")
     }
 
     // MARK: - Düğmeler
@@ -131,7 +156,6 @@ struct WasherView: View {
         viewModel.connectionStatus == .connected && viewModel.isWasherOnline
     }
 
-    /// Yıkama sürüyorsa makinenin durumu, değilse nil.
     private var runningWasher: WasherState? {
         guard isReachable, let washer = viewModel.washer,
               washer.status == .running || washer.status == .paused else { return nil }
@@ -158,22 +182,31 @@ struct WasherView: View {
 
     private var headline: String {
         switch viewModel.connectionStatus {
-        case .connecting: "Bağlanıyor…"
+        case .connecting: viewModel.transport == .wifi ? "Bağlanıyor…" : "Makine aranıyor…"
         case .disconnected: "Bağlantı yok"
+        case .bluetoothOff: "Bluetooth kapalı"
+        case .bluetoothDenied: "Bluetooth izni yok"
+        case .bluetoothUnsupported: "Bluetooth yok"
         case .connected where !viewModel.isWasherOnline: "Makine kapalı"
         case .connected: (runningWasher?.program ?? viewModel.settings.program).title
         }
     }
 
     private var detail: String {
-        if viewModel.connectionStatus != .connected { return "Kendiliğinden yeniden denenecek" }
+        switch viewModel.connectionStatus {
+        case .connecting where viewModel.transport == .bluetooth: return "Telefonunu makineye yaklaştır"
+        case .connecting, .disconnected: return "Kendiliğinden yeniden denenecek"
+        case .bluetoothOff: return "Bağlanmak için Bluetooth'u aç"
+        case .bluetoothDenied: return "Ayarlar'da HomeMate'e izin ver"
+        case .bluetoothUnsupported: return "Bu cihaz desteklemiyor, Wi-Fi'ı seç"
+        case .connected: break
+        }
         if !viewModel.isWasherOnline { return "Açılınca burada görünecek" }
         if viewModel.washer?.status == .finished { return "Çamaşırların hazır" }
         return (runningWasher?.program ?? viewModel.settings.program).detail
     }
 }
 
-/// Yıkama sürerken aşamayı, su sıcaklığını ve tambur devrini gösterir.
 private struct WashReadings: View {
     let washer: WasherState
 
@@ -220,5 +253,5 @@ private struct WashReadings: View {
 }
 
 #Preview {
-    WasherView(viewModel: WasherViewModel(connection: FakeConnection()))
+    WasherView(viewModel: WasherViewModel { _ in FakeConnection() })
 }
