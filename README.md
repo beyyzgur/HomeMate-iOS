@@ -2,7 +2,9 @@
 
 A washing machine in your pocket. HomeMate is a SwiftUI app that controls a virtual washer over **MQTT** and **Bluetooth LE**.
 
-<!-- demo video -->
+
+https://github.com/user-attachments/assets/a16ef88d-67f2-4477-9062-4065459de2aa
+
 
 Pick a program, start the wash and follow it live. You can even switch from Bluetooth to Wi-Fi while it runs.
 
