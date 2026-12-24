@@ -9,6 +9,7 @@ import Foundation
 
 nonisolated enum ConnectionStatus {
     case connecting, connected, disconnected
+    case bluetoothOff, bluetoothDenied, bluetoothUnsupported
 }
 
 nonisolated enum WasherEvent: Equatable {
